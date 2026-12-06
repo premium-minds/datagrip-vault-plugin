@@ -19,6 +19,7 @@ import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
@@ -108,7 +109,8 @@ final class VaultClientImpl implements VaultClient {
             if (credentialsRequest instanceof Request.StaticRequest) {
                 final var username = (String) vaultResponse.getData().get("username");
                 final var password = (String) vaultResponse.getData().get("password");
-                return new Response(username, password);
+                final var ttl = (int)(double) vaultResponse.getData().get("ttl");
+                return new ResponseWithTTL(username, password, Instant.now().plusSeconds(ttl));
             } else if (credentialsRequest instanceof Request.DynamicRequest) {
                 final var username = (String) vaultResponse.getData().get("username");
                 final var password = (String) vaultResponse.getData().get("password");
@@ -131,6 +133,9 @@ final class VaultClientImpl implements VaultClient {
     }
 
     private record Response(String username, String password) implements Credentials {
+    }
+
+    private record ResponseWithTTL(String username, String password, Instant end) implements Credentials, TimeToLive {
     }
 
     private record ResponseWithLease(String username, String password, String leaseId) implements Credentials, Lease {
