@@ -1,5 +1,6 @@
 package com.premiumminds.vault.client;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,6 +33,8 @@ final class CacheClient implements VaultClient {
                         if (leaseOpt.isEmpty()) {
                             return client.getCredentials(secret, k.request());
                         }
+                    } else if (v instanceof TimeToLive ttl && Instant.now().isAfter(ttl.end())){
+                        return client.getCredentials(secret, k.request());
                     }
                 }
                 return v;
