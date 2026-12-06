@@ -1,6 +1,5 @@
 package com.premiumminds.vault.client;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,19 +24,10 @@ final class CachedVaultClientImpl implements CachedVaultClient {
 
         return secretsCache.compute(key, (k, v) -> {
             try {
-                if (v == null) {
-                    return client.getCredentials(secret, k.request());
-                } else {
-                    if (v instanceof Lease lease) {
-                        final var leaseOpt = client.getLease(lease.leaseId());
-                        if (leaseOpt.isEmpty()) {
-                            return client.getCredentials(secret, k.request());
-                        }
-                    } else if (v instanceof TimeToLive ttl && Instant.now().isAfter(ttl.end())){
-                        return client.getCredentials(secret, k.request());
-                    }
+                if (v != null && v.isValid()) {
+                    return v;
                 }
-                return v;
+                return client.getCredentials(secret, k.request());
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
