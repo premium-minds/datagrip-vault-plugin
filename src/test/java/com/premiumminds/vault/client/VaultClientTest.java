@@ -242,10 +242,9 @@ class VaultClientTest {
                     })
                     .build());
 
-            final var vaultClient = VaultClient.builder()
+            final var vaultClient = CachedVaultClient.builder()
                     .address("http://localhost:" + vault.getMappedPort(8200))
                     .tokenLoader(() -> "root")
-                    .cache(true)
                     .build();
             final var credentialsBefore = vaultClient.getCredentials(
                     "database/static-creds/my-role",
@@ -269,6 +268,106 @@ class VaultClientTest {
 
             // wait for rotation
             Thread.sleep(Duration.ofSeconds(10).toMillis());
+
+            final var credentialsAfter = vaultClient.getCredentials(
+                    "database/static-creds/my-role",
+                    Request.staticRequest()
+            );
+
+            try (final var conn = DriverManager.getConnection(
+                    String.format("jdbc:postgresql://localhost:%s/postgres", postgres.getMappedPort(5432)),
+                    credentialsAfter.username(),
+                    credentialsAfter.password()
+            )) {
+                try (final var statement = conn.createStatement()) {
+                    ResultSet rs = statement.executeQuery("SELECT version();");
+                    if (rs.next()) {
+                        assertTrue(rs.getString("version").startsWith("PostgreSQL"));
+                    } else {
+                        fail("version query is empty");
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void staticCredentialsCacheWithManualRotation() throws Exception {
+
+        final var network = Network.newNetwork();
+
+        final var postgres = new GenericContainer<>(DockerImageName.parse(POSTGRES_IMAGE))
+                .withNetwork(network)
+                .withNetworkAliases("postgres")
+                .withEnv("POSTGRES_USER", "root")
+                .withEnv("POSTGRES_PASSWORD", "rootpassword")
+                .withExposedPorts(5432);
+        postgres.start();
+
+        var vault = new GenericContainer<>(DockerImageName.parse(HASHICORP_VAULT_IMAGE))
+                .withNetwork(network)
+                .withEnv("VAULT_DEV_ROOT_TOKEN_ID", "root")
+                .withEnv("VAULT_DEV_LISTEN_ADDRESS", "0.0.0.0:8200")
+                // workaround for:
+                // > unable to set CAP_SETFCAP effective capability: Operation not permitted
+                // See: https://github.com/hashicorp/vault/issues/31919
+                .withEnv("SKIP_SETCAP", "true")
+                .withExposedPorts(8200);
+        vault.start();
+
+        try (postgres; vault; network)
+        {
+            postgres.execInContainer("psql", "-U", "root", "-c", "CREATE ROLE foo WITH LOGIN;");
+            vault.execInContainer(ExecConfig.builder()
+                    .envVars(Map.of("VAULT_ADDR", "http://127.0.0.1:8200", "VAULT_TOKEN", "root"))
+                    .command(new String[]{"sh", "-c", """
+                        vault secrets enable database
+                        vault write database/config/my-database \
+                              plugin_name=postgresql-database-plugin \
+                              connection_url="postgresql://{{username}}:{{password}}@postgres:5432/postgres?sslmode=disable" \
+                              allowed_roles="my-role" \
+                              username="root" \
+                              password="rootpassword"
+                        vault write database/static-roles/my-role \
+                              db_name=my-database \
+                              username="foo" \
+                              rotation_schedule="0 * * * SAT"
+                        """
+                    })
+                    .build());
+
+            final var vaultClient = CachedVaultClient.builder()
+                    .address("http://localhost:" + vault.getMappedPort(8200))
+                    .tokenLoader(() -> "root")
+                    .build();
+            final var credentialsBefore = vaultClient.getCredentials(
+                    "database/static-creds/my-role",
+                    Request.staticRequest()
+            );
+
+            try (final var conn = DriverManager.getConnection(
+                    String.format("jdbc:postgresql://localhost:%s/postgres", postgres.getMappedPort(5432)),
+                    credentialsBefore.username(),
+                    credentialsBefore.password()
+            )) {
+                try (final var statement = conn.createStatement()) {
+                    ResultSet rs = statement.executeQuery("SELECT version();");
+                    if (rs.next()) {
+                        assertTrue(rs.getString("version").startsWith("PostgreSQL"));
+                    } else {
+                        fail("version query is empty");
+                    }
+                }
+            }
+
+            // force rotation
+            vault.execInContainer(ExecConfig.builder()
+                    .envVars(Map.of("VAULT_ADDR", "http://127.0.0.1:8200", "VAULT_TOKEN", "root"))
+                    .command(new String[]{"sh", "-c", "vault write -f database/rotate-role/my-role\n"
+                    })
+                    .build());
+
+            vaultClient.clear("database/static-creds/my-role", Request.staticRequest());
 
             final var credentialsAfter = vaultClient.getCredentials(
                     "database/static-creds/my-role",
@@ -542,8 +641,7 @@ class VaultClientTest {
 
             for (int i = 0; i < 5; i++) {
 
-                final var vaultClient = VaultClient.builder()
-                        .cache(true)
+                final var vaultClient = CachedVaultClient.builder()
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -628,7 +726,6 @@ class VaultClientTest {
             for (int i = 0; i < 5; i++) {
 
                 final var vaultClient = VaultClient.builder()
-                        .cache(false)
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -701,8 +798,7 @@ class VaultClientTest {
 
             for (int i = 0; i < 5; i++) {
 
-                final var vaultClient = VaultClient.builder()
-                        .cache(true)
+                final var vaultClient = CachedVaultClient.builder()
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -771,13 +867,12 @@ class VaultClientTest {
             final var credentialsSet = new HashSet<>();
 
             for (int i = 0; i < 5; i++) {
-                final var vaultClient = VaultClient.builder()
+                final var vaultClient = CachedVaultClient.builder()
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
                             return "root";
                         })
-                        .cache(true)
                         .build();
                 final var credentials = vaultClient.getCredentials(
                         "database/creds/readonly",

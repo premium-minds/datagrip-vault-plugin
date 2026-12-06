@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-final class CacheClient implements VaultClient {
+final class CachedVaultClientImpl implements CachedVaultClient {
 
     record CacheKey(String address, String secret, Request request) {
     }
@@ -13,7 +13,7 @@ final class CacheClient implements VaultClient {
     private final String address;
     private final VaultClientImpl client;
 
-    CacheClient(String address, VaultClientImpl client) {
+    CachedVaultClientImpl(String address, VaultClientImpl client) {
         this.address = address;
         this.client = client;
     }
@@ -42,5 +42,16 @@ final class CacheClient implements VaultClient {
                 throw new RuntimeException(e);
             }
         });
+    }
+
+    @Override
+    public void clearAll() {
+        secretsCache.clear();
+    }
+
+    @Override
+    public void clear(String secret, Request credentialsRequest) {
+        final var key = new CacheKey(address, secret, credentialsRequest);
+        secretsCache.remove(key);
     }
 }
