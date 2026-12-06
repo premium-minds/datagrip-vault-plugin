@@ -11,6 +11,7 @@ import com.intellij.database.dataSource.DatabaseConnectionConfig;
 import com.intellij.database.dataSource.DatabaseConnectionPoint;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.premiumminds.vault.client.CachedVaultClient;
 import com.premiumminds.vault.client.DefaultVaultTokenLoader;
 import com.premiumminds.vault.client.Request;
 import com.premiumminds.vault.client.VaultClient;
@@ -80,12 +81,11 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
             case KV2 -> Request.kv2Request(usernameKey, passwordKey);
         };
 
-        final var vaultClient = VaultClient.builder()
+        final var vaultClient = CachedVaultClient.builder()
                 .address(address)
                 .tokenLoader(vaultTokenLoader)
                 .certificate(certificate)
                 .namespace(namespace)
-                .cache(true)
                 .build();
 
         final var credentials = vaultClient.getCredentials(secret, credentialsRequest);
