@@ -32,6 +32,7 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
     public static final String PROP_SECRET_TYPE = "secret_type";
     public static final String PROP_USERNAME_KEY = "username_key";
     public static final String PROP_PASSWORD_KEY = "password_key";
+    public static final String PROP_CACHE = "cache";
     private static final String ENV_VAULT_AGENT_ADDR = "VAULT_AGENT_ADDR";
     private static final String ENV_VAULT_ADDR = "VAULT_ADDR";
     private static final String ENV_VAULT_CACERT = "VAULT_CACERT";
@@ -65,6 +66,7 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
         final var secretType = getSecretType(protoConnection);
         final var usernameKey = getUsernameKey(protoConnection);
         final var passwordKey = getPasswordKey(protoConnection);
+        final var iscacheEnabled = isCacheEnabled(protoConnection);
 
         logger.info("Address used: " + address);
         logger.info("Secret used: " + secret);
@@ -81,12 +83,22 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
             case KV2 -> Request.kv2Request(usernameKey, passwordKey);
         };
 
-        final var vaultClient = CachedVaultClient.builder()
-                .address(address)
-                .tokenLoader(vaultTokenLoader)
-                .certificate(certificate)
-                .namespace(namespace)
-                .build();
+        final VaultClient vaultClient;
+        if (iscacheEnabled){
+            vaultClient = CachedVaultClient.builder()
+                    .address(address)
+                    .tokenLoader(vaultTokenLoader)
+                    .certificate(certificate)
+                    .namespace(namespace)
+                    .build();
+        } else {
+            vaultClient = VaultClient.builder()
+                    .address(address)
+                    .tokenLoader(vaultTokenLoader)
+                    .certificate(certificate)
+                    .namespace(namespace)
+                    .build();
+        }
 
         final var credentials = vaultClient.getCredentials(secret, credentialsRequest);
 
@@ -168,6 +180,15 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
 
     private @Nullable String getPasswordKey(ProtoConnection protoConnection) {
         return protoConnection.getConnectionPoint().getAdditionalProperty(PROP_PASSWORD_KEY);
+    }
+
+    private @Nullable boolean isCacheEnabled(ProtoConnection protoConnection) {
+        final var cacheProd = protoConnection.getConnectionPoint().getAdditionalProperty(PROP_CACHE);
+        if (cacheProd == null){
+            return true;
+        } else {
+            return Boolean.parseBoolean(cacheProd);
+        }
     }
 
 }

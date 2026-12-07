@@ -13,6 +13,7 @@ import com.intellij.database.dataSource.DatabaseConnectionPoint;
 import com.intellij.database.dataSource.url.template.MutableParametersHolder;
 import com.intellij.database.dataSource.url.template.ParametersHolder;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.uiDesigner.core.GridConstraints;
@@ -20,6 +21,7 @@ import com.intellij.uiDesigner.core.GridLayoutManager;
 import org.jetbrains.annotations.NotNull;
 
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_ADDRESS;
+import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_CACHE;
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_CERTIFICATE;
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_NAMESPACE;
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_PASSWORD_KEY;
@@ -28,6 +30,7 @@ import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_SEC
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_TOKEN_FILE;
 import static com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider.PROP_USERNAME_KEY;
 
+@SuppressWarnings("DialogTitleCapitalization")
 public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
 
     private final JPanel panel;
@@ -39,6 +42,7 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
     private final ComboBox<SecretType> secretType;
     private final JBTextField usernameKeyText;
     private final JBTextField passwordKeyText;
+    private final JBCheckBox cacheCheckBox;
 
     public VaultWidget() {
 
@@ -52,6 +56,7 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
         secretType = new ComboBox<>(SecretType.values());
         usernameKeyText = new JBTextField();
         passwordKeyText = new JBTextField();
+        cacheCheckBox = new JBCheckBox(vaultBundle.getMessage("cache"), true);
 
         addressText.getEmptyText().setText("e.g.: http://example.com");
         secretText.getEmptyText().setText("e.g.: secret/my-secret");
@@ -62,7 +67,7 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
         passwordKeyText.getEmptyText().setText("e.g.: password");
 
         int currentRow = 0;
-        panel = new JPanel(new GridLayoutManager(8, 6));
+        panel = new JPanel(new GridLayoutManager(9, 6));
 
         final var addressLabel = new JBLabel(vaultBundle.getMessage("address"));
         final var secretLabel = new JBLabel(vaultBundle.getMessage("secret"));
@@ -96,6 +101,8 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
 
         panel.add(passwordKeyLabel, createLabelConstraints(currentRow, 0, passwordKeyLabel.getPreferredSize().getWidth()));
         panel.add(passwordKeyText, createSimpleConstraints(currentRow++, 1, 3));
+
+        panel.add(cacheCheckBox, createSimpleConstraints(currentRow++, 0, 3));
 
         secretType.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -131,6 +138,7 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
         config.setAdditionalProperty(PROP_SECRET_TYPE, ((SecretType) secretType.getSelectedItem()).name());
         config.setAdditionalProperty(PROP_USERNAME_KEY, usernameKeyText.getText());
         config.setAdditionalProperty(PROP_PASSWORD_KEY, passwordKeyText.getText());
+        config.setAdditionalProperty(PROP_CACHE, String.valueOf(cacheCheckBox.isSelected()));
     }
 
     @Override
@@ -147,6 +155,12 @@ public class VaultWidget implements DatabaseAuthProvider.AuthWidget {
         }
         usernameKeyText.setText(config.getAdditionalProperty(PROP_USERNAME_KEY));
         passwordKeyText.setText(config.getAdditionalProperty(PROP_PASSWORD_KEY));
+        final var cacheProd = config.getAdditionalProperty(PROP_CACHE);
+        if (cacheProd == null){
+            cacheCheckBox.setSelected(true);
+        } else {
+            cacheCheckBox.setSelected(Boolean.parseBoolean(cacheProd));
+        }
     }
 
     @Override
