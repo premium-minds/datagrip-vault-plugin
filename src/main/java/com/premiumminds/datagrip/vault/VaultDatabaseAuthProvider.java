@@ -11,7 +11,6 @@ import com.intellij.database.dataSource.DatabaseConnectionConfig;
 import com.intellij.database.dataSource.DatabaseConnectionPoint;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
-import com.premiumminds.vault.client.CachedVaultClient;
 import com.premiumminds.vault.client.DefaultVaultTokenLoader;
 import com.premiumminds.vault.client.Request;
 import com.premiumminds.vault.client.VaultClient;
@@ -66,7 +65,7 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
         final var secretType = getSecretType(protoConnection);
         final var usernameKey = getUsernameKey(protoConnection);
         final var passwordKey = getPasswordKey(protoConnection);
-        final var iscacheEnabled = isCacheEnabled(protoConnection);
+        final var isCacheEnabled = isCacheEnabled(protoConnection);
 
         logger.info("Address used: " + address);
         logger.info("Secret used: " + secret);
@@ -83,22 +82,13 @@ public class VaultDatabaseAuthProvider implements DatabaseAuthProvider {
             case KV2 -> Request.kv2Request(usernameKey, passwordKey);
         };
 
-        final VaultClient vaultClient;
-        if (iscacheEnabled){
-            vaultClient = CachedVaultClient.builder()
-                    .address(address)
-                    .tokenLoader(vaultTokenLoader)
-                    .certificate(certificate)
-                    .namespace(namespace)
-                    .build();
-        } else {
-            vaultClient = VaultClient.builder()
-                    .address(address)
-                    .tokenLoader(vaultTokenLoader)
-                    .certificate(certificate)
-                    .namespace(namespace)
-                    .build();
-        }
+        final var vaultClient = VaultClient.builder()
+                .address(address)
+                .tokenLoader(vaultTokenLoader)
+                .certificate(certificate)
+                .namespace(namespace)
+                .cache(isCacheEnabled)
+                .build();
 
         final var credentials = vaultClient.getCredentials(secret, credentialsRequest);
 

@@ -242,9 +242,10 @@ class VaultClientTest {
                     })
                     .build());
 
-            final var vaultClient = CachedVaultClient.builder()
+            final var vaultClient = VaultClient.builder()
                     .address("http://localhost:" + vault.getMappedPort(8200))
                     .tokenLoader(() -> "root")
+                    .cache(true)
                     .build();
             final var credentialsBefore = vaultClient.getCredentials(
                     "database/static-creds/my-role",
@@ -336,10 +337,12 @@ class VaultClientTest {
                     })
                     .build());
 
-            final var vaultClient = CachedVaultClient.builder()
+            final var vaultClient = VaultClient.builder()
                     .address("http://localhost:" + vault.getMappedPort(8200))
                     .tokenLoader(() -> "root")
+                    .cache(true)
                     .build();
+
             final var credentialsBefore = vaultClient.getCredentials(
                     "database/static-creds/my-role",
                     Request.staticRequest()
@@ -367,7 +370,7 @@ class VaultClientTest {
                     })
                     .build());
 
-            vaultClient.clear("database/static-creds/my-role", Request.staticRequest());
+            Cache.clear();
 
             final var credentialsAfter = vaultClient.getCredentials(
                     "database/static-creds/my-role",
@@ -641,7 +644,8 @@ class VaultClientTest {
 
             for (int i = 0; i < 5; i++) {
 
-                final var vaultClient = CachedVaultClient.builder()
+                final var vaultClient = VaultClient.builder()
+                        .cache(true)
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -726,6 +730,7 @@ class VaultClientTest {
             for (int i = 0; i < 5; i++) {
 
                 final var vaultClient = VaultClient.builder()
+                        .cache(false)
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -798,7 +803,8 @@ class VaultClientTest {
 
             for (int i = 0; i < 5; i++) {
 
-                final var vaultClient = CachedVaultClient.builder()
+                final var vaultClient = VaultClient.builder()
+                        .cache(true)
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
@@ -867,12 +873,13 @@ class VaultClientTest {
             final var credentialsSet = new HashSet<>();
 
             for (int i = 0; i < 5; i++) {
-                final var vaultClient = CachedVaultClient.builder()
+                final var vaultClient = VaultClient.builder()
                         .address("http://localhost:" + vault.getMappedPort(8200))
                         .tokenLoader(() -> {
                             counter.incrementAndGet();
                             return "root";
                         })
+                        .cache(true)
                         .build();
                 final var credentials = vaultClient.getCredentials(
                         "database/creds/readonly",
