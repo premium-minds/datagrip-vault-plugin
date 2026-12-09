@@ -11,4 +11,15 @@
         <connectionInterceptor implementation="com.premiumminds.datagrip.vault.VaultDatabaseAuthProvider"></connectionInterceptor>
     </extensions>
 
+    <actions>
+        <action
+                id="com.premiumminds.datagrip.vault.ClearAllCredentials"
+                class="com.premiumminds.datagrip.vault.ClearAllVaultCredentialsAction"
+                text="Clear All Cached Vault Credentials"
+                description="Clear all cached credentials retrieved from Vault">
+
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+
 </idea-plugin>

@@ -12,7 +12,7 @@ Vault login is not handled by this plugin.
 
 You should manually log in into Vault, which will, using the default [Token Helper](https://www.vaultproject.io/docs/commands/token-helper), create a Vault token file in `$HOME/.vault-token`. Check another [Vault Token Helper](https://github.com/joemiller/vault-token-helper) with support for native secret storage on macOS, Linux, and Windows.
 
-This plugin will cache credentials in memory until it expires.
+By default, this plugin will cache credentials in memory until it expires. It can be disabled for each connection. A global action `Clear All Cached Vault Credentials` is available to clear all cache entries. 
 
 <!-- Plugin description end -->
 
