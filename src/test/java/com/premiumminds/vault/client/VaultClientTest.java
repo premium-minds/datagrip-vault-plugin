@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 class VaultClientTest {
 
     public static final String HASHICORP_VAULT_IMAGE = "hashicorp/vault:2.0";
-    public static final String POSTGRES_IMAGE = "postgres:18";
+    public static final String POSTGRES_IMAGE = "postgres:19";
     @TempDir
     Path tempDir;
 
