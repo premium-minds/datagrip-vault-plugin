@@ -12,7 +12,7 @@ tasks.test {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.7.1")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
     testImplementation("org.testcontainers:testcontainers:2.0.5")
     testImplementation("org.postgresql:postgresql:42.7.14")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
